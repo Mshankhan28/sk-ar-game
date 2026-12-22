@@ -1,0 +1,492 @@
+&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8" /&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /&gt;
+  &lt;title&gt;SK AR Game&lt;/title&gt;
+  &lt;script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"&gt;&lt;/script&gt;
+  &lt;style&gt;
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0d1117; color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none; user-select: none;
+    }
+    #cameraFeed {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 0; display: none;
+    }
+    #gameCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 1; display: block;
+    }
+    #hud {
+      position: fixed; inset: 0; z-index: 5; pointer-events: none;
+      display: none;
+    }
+    .top-bar {
+      position: absolute; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 8px; font-size: 13px; font-weight: 700;
+    }
+    .pill {
+      background: rgba(13, 17, 23, 0.72);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 6px 11px; border-radius: 999px;
+      backdrop-filter: blur(6px);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .hp-wrap { width: 110px; height: 8px; background: rgba(255,255,255,0.2); border-radius: 999px; overflow: hidden; }
+    #hpBar { width: 100%; height: 100%; background: linear-gradient(90deg, #ff4d4f, #52c41a); transition: width 0.15s; }
+    #crosshair {
+      position: absolute; top: 50%; left: 50%;
+      width: 28px; height: 28px; transform: translate(-50%, -50%);
+    }
+    #crosshair::before, #crosshair::after {
+      content: ""; position: absolute; background: #00f5d4;
+      box-shadow: 0 0 6px rgba(0,245,212,0.9);
+    }
+    #crosshair::before { left: 13px; top: 0; width: 2px; height: 28px; }
+    #crosshair::after { top: 13px; left: 0; height: 2px; width: 28px; }
+    #hitMarker {
+      position: absolute; top: 50%; left: 50%;
+      width: 36px; height: 36px; transform: translate(-50%, -50%) rotate(45deg);
+      border: 3px solid #ff3b30; opacity: 0; transition: opacity 0.08s;
+    }
+    #damageFlash {
+      position: fixed; inset: 0; z-index: 4; pointer-events: none;
+      background: radial-gradient(circle, transparent 45%, rgba(255, 0, 0, 0.55) 100%);
+      opacity: 0; transition: opacity 0.15s;
+    }
+    #toast {
+      position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.75); border: 1px solid #00f5d4;
+      padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      opacity: 0; transition: opacity 0.2s; white-space: nowrap;
+    }
+    .controls {
+      position: absolute; bottom: 20px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none;
+    }
+    #joyZone {
+      width: 124px; height: 124px; border-radius: 50%;
+      background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.28);
+      position: relative; pointer-events: auto;
+    }
+    #joyKnob {
+      width: 50px; height: 50px; border-radius: 50%;
+      background: rgba(0,245,212,0.78); position: absolute;
+      top: 50%; left: 50%; transform: translate(-50%, -50%);
+      box-shadow: 0 0 12px rgba(0,245,212,0.6);
+    }
+    .action-btns {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+      pointer-events: auto;
+    }
+    .btn-row { display: flex; gap: 8px; }
+    .act-btn {
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(13,17,23,0.78); color: #fff;
+      font-weight: 700; border-radius: 14px; padding: 10px 14px;
+      font-size: 13px; backdrop-filter: blur(6px);
+    }
+    #fireBtn {
+      width: 84px; height: 84px; border-radius: 50%;
+      background: radial-gradient(circle, #ff5e57, #d63031);
+      border: 3px solid rgba(255,255,255,0.85);
+      font-size: 15px; font-weight: 900; letter-spacing: 0.5px;
+      box-shadow: 0 0 18px rgba(255,59,48,0.65);
+    }
+    #fireBtn:active { transform: scale(0.93); }
+    .overlay {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(160deg, rgba(10,14,26,0.92), rgba(20,30,48,0.92));
+      padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 390px;
+      background: rgba(22,27,34,0.95);
+      border: 1px solid rgba(0,245,212,0.35);
+      border-radius: 20px; padding: 22px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+    .card h1 { font-size: 28px; letter-spacing: 1px; color: #00f5d4; margin-bottom: 6px; }
+    .card p { font-size: 13px; color: #9ca3af; margin-bottom: 16px; line-height: 1.45; }
+    .mode-btn {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      font-size: 15px; font-weight: 800; margin-bottom: 10px; cursor: pointer;
+    }
+    .primary { background: linear-gradient(90deg, #00f5d4, #00bbf9); color: #0b1020; }
+    .secondary { background: #21262d; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+    .room-box {
+      display: none; margin-top: 10px; padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+    .room-input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.25); background: #0d1117;
+      color: #fff; font-size: 15px; text-align: center; letter-spacing: 3px;
+      text-transform: uppercase; margin-bottom: 10px;
+    }
+    .roster {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      margin-bottom: 12px; font-size: 12px;
+    }
+    .slot {
+      background: #0d1117; border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px; padding: 7px; color: #cbd5e1;
+    }
+    .slot.active { border-color: #00f5d4; color: #00f5d4; }
+    #endScreen { display: none; }
+    #scoreList { font-size: 14px; margin: 10px 0 16px; color: #e2e8f0; line-height: 1.7; }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;video id="cameraFeed" autoplay playsinline muted&gt;&lt;/video&gt;
+  &lt;canvas id="gameCanvas"&gt;&lt;/canvas&gt;
+  &lt;div id="damageFlash"&gt;&lt;/div&gt;
+
+  &lt;div id="hud"&gt;
+    &lt;div class="top-bar"&gt;
+      &lt;div style="display:flex; flex-direction:column; gap:6px;"&gt;
+        &lt;div class="pill"&gt;HP &lt;div class="hp-wrap"&gt;&lt;div id="hpBar"&gt;&lt;/div&gt;&lt;/div&gt; &lt;span id="hpText"&gt;100&lt;/span&gt;&lt;/div&gt;
+        &lt;div class="pill" id="modePill"&gt;SOLO PLAZA&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;"&gt;
+        &lt;div class="pill"&gt;SCORE: &lt;span id="scoreText"&gt;0&lt;/span&gt; | W&lt;span id="waveText"&gt;1&lt;/span&gt;&lt;/div&gt;
+        &lt;div class="pill"&gt;THIEVES: &lt;span id="thiefText"&gt;0&lt;/span&gt; | AMMO: &lt;span id="ammoText"&gt;12/12&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div id="toast"&gt;WAVE 1&lt;/div&gt;
+    &lt;div id="crosshair"&gt;&lt;/div&gt;
+    &lt;div id="hitMarker"&gt;&lt;/div&gt;
+    &lt;div class="controls"&gt;
+      &lt;div id="joyZone"&gt;&lt;div id="joyKnob"&gt;&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="action-btns"&gt;
+        &lt;div class="btn-row"&gt;
+          &lt;button class="act-btn" id="arBtn"&gt;AR OFF&lt;/button&gt;
+          &lt;button class="act-btn" id="reloadBtn"&gt;RELOAD&lt;/button&gt;
+          &lt;button class="act-btn" id="menuBtn"&gt;MENU&lt;/button&gt;
+        &lt;/div&gt;
+        &lt;button id="fireBtn"&gt;FIRE&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div id="startScreen" class="overlay"&gt;
+    &lt;div class="card"&gt;
+      &lt;h1&gt;SK AR GAME&lt;/h1&gt;
+      &lt;p&gt;Mobile-first 3D/AR FPS. Drag anywhere to aim, use the joystick to move, and tap FIRE to catch the plaza thieves.&lt;/p&gt;
+      &lt;button class="mode-btn primary" id="soloBtn"&gt;SOLO PLAZA THIEF-HUNT&lt;/button&gt;
+      &lt;button class="mode-btn secondary" id="roomBtn"&gt;4-PLAYER ROOM MODE&lt;/button&gt;
+      &lt;div class="room-box" id="roomBox"&gt;
+        &lt;input id="roomCode" class="room-input" maxlength="6" value="SK2026" placeholder="ROOM CODE" /&gt;
+        &lt;div class="roster"&gt;
+          &lt;div class="slot active"&gt;P1: YOU (HOST)&lt;/div&gt;
+          &lt;div class="slot active"&gt;P2: AR-WOLF&lt;/div&gt;
+          &lt;div class="slot active"&gt;P3: PLAZA-FOX&lt;/div&gt;
+          &lt;div class="slot active"&gt;P4: SK-SNIPER&lt;/div&gt;
+        &lt;/div&gt;
+        &lt;button class="mode-btn primary" id="startRoomBtn"&gt;LAUNCH 4-PLAYER MATCH&lt;/button&gt;
+        &lt;p style="font-size:11px; margin:0; color:#64748b;"&gt;Simulated local 4-player lobby ready for instant testing (plug in Firebase/WebRTC for live online sync).&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div id="endScreen" class="overlay"&gt;
+    &lt;div class="card"&gt;
+      &lt;h1 id="endTitle"&gt;MATCH OVER&lt;/h1&gt;
+      &lt;div id="scoreList"&gt;&lt;/div&gt;
+      &lt;button class="mode-btn primary" id="retryBtn"&gt;PLAY AGAIN&lt;/button&gt;
+      &lt;button class="mode-btn secondary" id="backMenuBtn"&gt;MAIN MENU&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+    (() =&gt; {
+      const canvas = document.getElementById("gameCanvas");
+      const cameraFeed = document.getElementById("cameraFeed");
+      const hud = document.getElementById("hud");
+      const startScreen = document.getElementById("startScreen");
+      const endScreen = document.getElementById("endScreen");
+      const roomBox = document.getElementById("roomBox");
+      const hpBar = document.getElementById("hpBar");
+      const hpText = document.getElementById("hpText");
+      const scoreText = document.getElementById("scoreText");
+      const waveText = document.getElementById("waveText");
+      const thiefText = document.getElementById("thiefText");
+      const ammoText = document.getElementById("ammoText");
+      const modePill = document.getElementById("modePill");
+      const toast = document.getElementById("toast");
+      const hitMarker = document.getElementById("hitMarker");
+      const damageFlash = document.getElementById("damageFlash");
+      const arBtn = document.getElementById("arBtn");
+
+      // Web Audio SFX
+      let audioCtx = null;
+      function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      }
+      function beep(freq, endFreq, dur, type = "sawtooth", vol = 0.12) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      }
+
+      // Three.js Setup
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x111827, 0.022);
+
+      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
+      camera.rotation.order = "YXZ";
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 1.0);
+      scene.add(hemi);
+      const dirLight = new THREE.DirectionalLight(0xfff4d6, 0.9);
+      dirLight.position.set(15, 28, 12);
+      scene.add(dirLight);
+
+      // Plaza Environment
+      const plazaGroup = new THREE.Group();
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(90, 90),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      plazaGroup.add(ground);
+
+      const grid = new THREE.GridHelper(90, 30, 0x00f5d4, 0x475569);
+      grid.position.y = 0.02;
+      plazaGroup.add(grid);
+
+      const pillarPositions = [
+        [-10, -10], [10, -10], [-10, 10], [10, 10],
+        [-20, 0], [20, 0], [0, -22], [0, 22]
+      ];
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6 });
+      pillarPositions.forEach(([x, z]) =&gt; {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6, 2.2), pillarMat);
+        pillar.position.set(x, 3, z);
+        plazaGroup.add(pillar);
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 0.35, 2.6),
+          new THREE.MeshStandardMaterial({ color: 0x00f5d4, emissive: 0x00665c })
+        );
+        cap.position.set(x, 6.1, z);
+        plazaGroup.add(cap);
+      });
+      scene.add(plazaGroup);
+
+      // Game State
+      let running = false;
+      let arActive = false;
+      let arStream = null;
+      let mode = "solo";
+      let hp = 100;
+      let score = 0;
+      let wave = 1;
+      let ammo = 12;
+      const maxAmmo = 12;
+      let reloading = false;
+      let yaw = 0;
+      let pitch = 0;
+      let moveVec = { x: 0, y: 0 };
+      let thieves = [];
+      let squadScores = {};
+      let lastTime = performance.now();
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.style.opacity = "1";
+        setTimeout(() =&gt; { toast.style.opacity = "0"; }, 1400);
+      }
+
+      function updateHUD() {
+        hpBar.style.width = Math.max(0, hp) + "%";
+        hpText.textContent = Math.max(0, Math.round(hp));
+        scoreText.textContent = score;
+        waveText.textContent = wave;
+        thiefText.textContent = thieves.length;
+        ammoText.textContent = reloading ? "RLD" : ammo + "/" + maxAmmo;
+      }
+
+      function clearThieves() {
+        thieves.forEach(t =&gt; scene.remove(t.mesh));
+        thieves = [];
+      }
+
+      function spawnThief() {
+        const g = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.5, 0.65), bodyMat);
+        body.position.y = 1.05;
+        g.add(body);
+
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+        );
+        head.position.y = 2.15;
+        g.add(head);
+
+        const mask = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.24, 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        mask.position.set(0, 2.18, 0.2);
+        g.add(mask);
+
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 16 + Math.random() * 14;
+        g.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+        scene.add(g);
+
+        thieves.push({
+          mesh: g,
+          hp: 2 + Math.floor((wave - 1) / 2),
+          speed: 2.8 + wave * 0.45 + Math.random() * 1.1,
+          attackCooldown: 1.5 + Math.random() * 1.5,
+          hitMeshes: [body, head, mask]
+        });
+      }
+
+      function spawnWave() {
+        const count = 3 + wave * 2;
+        for (let i = 0; i &lt; count; i++) spawnThief();
+        showToast("WAVE " + wave + " — " + count + " THIEVES!");
+        beep(320, 640, 0.22, "triangle", 0.1);
+        updateHUD();
+      }
+
+      function startGame(selectedMode) {
+        initAudio();
+        mode = selectedMode;
+        hp = 100; score = 0; wave = 1; ammo = maxAmmo; reloading = false;
+        yaw = 0; pitch = 0;
+        camera.position.set(0, 1.7, 0);
+        clearThieves();
+        squadScores = { "YOU": 0, "AR-WOLF": 0, "PLAZA-FOX": 0, "SK-SNIPER": 0 };
+        modePill.textContent = mode === "room"
+          ? "ROOM " + (document.getElementById("roomCode").value || "SK2026")
+          : "SOLO PLAZA";
+        startScreen.style.display = "none";
+        endScreen.style.display = "none";
+        hud.style.display = "block";
+        running = true;
+        spawnWave();
+        updateHUD();
+      }
+
+      function endGame(title) {
+        running = false;
+        hud.style.display = "none";
+        endScreen.style.display = "flex";
+        document.getElementById("endTitle").textContent = title;
+        squadScores["YOU"] = score;
+        if (mode === "room") {
+          const rows = Object.entries(squadScores)
+            .sort((a, b) =&gt; b[1] - a[1])
+            .map(([n, s], i) =&gt; `#${i + 1} ${n}: &lt;b&gt;${s}&lt;/b&gt;`)
+            .join("&lt;br&gt;");
+          document.getElementById("scoreList").innerHTML = rows;
+        } else {
+          document.getElementById("scoreList").innerHTML =
+            `Final Score: &lt;b&gt;${score}&lt;/b&gt;&lt;br&gt;Wave Reached: &lt;b&gt;${wave}&lt;/b&gt;`;
+        }
+      }
+
+      function reloadWeapon() {
+        if (reloading || ammo === maxAmmo) return;
+        reloading = true;
+        updateHUD();
+        showToast("RELOADING...");
+        beep(220, 440, 0.18, "square", 0.08);
+        setTimeout(() =&gt; {
+          ammo = maxAmmo;
+          reloading = false;
+          updateHUD();
+        }, 700);
+      }
+
+      const raycaster = new THREE.Raycaster();
+      function fireWeapon() {
+        if (!running || reloading) return;
+        if (ammo &lt;= 0) { reloadWeapon(); return; }
+        ammo--;
+        beep(680, 120, 0.12, "sawtooth", 0.14);
+        pitch = Math.min(1.1, pitch + 0.018);
+
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const targets = thieves.flatMap(t =&gt; t.hitMeshes);
+        const hits = raycaster.intersectObjects(targets, false);
+
+        if (hits.length &gt; 0) {
+          const hitObj = hits[0].object;
+          const idx = thieves.findIndex(t =&gt; t.hitMeshes.includes(hitObj));
+          if (idx !== -1) {
+            const thief = thieves[idx];
+            thief.hp -= 1;
+            hitMarker.style.opacity = "1";
+            setTimeout(() =&gt; { hitMarker.style.opacity = "0"; }, 110);
+            beep(950, 1200, 0.06, "triangle", 0.1);
+
+            if (thief.hp &lt;= 0) {
+              scene.remove(thief.mesh);
+              thieves.splice(idx, 1);
+              score += 100 * wave;
+              squadScores["YOU"] = score;
+              showToast("THIEF CAUGHT! +" + (100 * wave));
+              if (thieves.length === 0) {
+                wave++;
+                setTimeout(() =&gt; { if (running) spawnWave(); }, 900);
+              }
+            }
+          }
+        }
+        updateHUD();
+        if (ammo === 0) reloadWeapon();
+      }
+
+      async function toggleAR() {
+        if (!arActive) {
+          try {
+            arStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "environment" }, audio: false
+            });
+            cameraFeed.srcObject = arStream;
+            cameraFeed.style.display = "block";
+            plazaGroup.visible = false;
+            scene.fog = null;
+            arActive = true;
+            arBtn.textContent = "AR ON";
+            showToast("AR CAMERA ACTIVE");
+          } catch (e) {
+            showToast("CAMERA UNAVAILABLE — 3D MODE");
+          }
+        } else {
+          if (arStream) arStream.getTracks().forEach(t =&gt; t.stop());
+          cameraFeed.style.display = "none";
+          plazaGroup.visible = true;
+          scene.fog = new THREE.FogExp2(0x111827, 0.022);
+          arActive = false;
+          arBtn.textContent = "AR OFF";
+        }
+      }
+
+      // Touch Look
+      
