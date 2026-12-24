@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ur" dir="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Jano SK" />
+  <title>Jano SK — Voice AI Assistant</title>
+  <style>
+    :root {
+      --bg: #050814;
+      --bg-2: #0c1229;
+      --panel: rgba(16, 24, 50, 0.78);
+      --border: rgba(0, 240, 255, 0.25);
+      --cyan: #00f0ff;
+      --violet: #9d4edd;
+      --pink: #ff4d9e;
+      --text: #f3f7ff;
+      --muted: #9ab0d0;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(157, 78, 221, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 90%, rgba(0, 240, 255, 0.18), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Noto Nastaliq Urdu", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 12px) 14px env(safe-area-inset-bottom, 14px);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 4px;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mini-dp {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, var(--cyan), var(--violet), var(--pink), var(--cyan));
+      padding: 2px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+    }
+
+    .mini-dp-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #0a1026;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      color: var(--cyan);
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .brand-text span {
+      font-size: 11px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .lang-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Main Circular DP / Voice Orb Stage */
+    .stage {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 0 12px;
+      gap: 12px;
+    }
+
+    .orb-wrap {
+      position: relative;
+      width: 168px;
+      height: 168px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .orb-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, var(--cyan), var(--violet), var(--pink), var(--cyan));
+      filter: blur(1px);
+      animation: spin 6s linear infinite;
+      box-shadow: 0 0 36px rgba(0, 240, 255, 0.45), 0 0 64px rgba(157, 78, 221, 0.35);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .orb-wrap.listening .orb-ring {
+      animation: spin 2s linear infinite, pulse 1.2s ease-in-out infinite;
+      box-shadow: 0 0 50px rgba(0, 240, 255, 0.85), 0 0 90px rgba(157, 78, 221, 0.65);
+    }
+
+    .orb-wrap.speaking .orb-ring {
+      animation: spin 3s linear infinite, pulse 0.9s ease-in-out infinite;
+      box-shadow: 0 0 52px rgba(255, 77, 158, 0.75), 0 0 85px rgba(0, 240, 255, 0.55);
+    }
+
+    .orb-inner {
+      position: relative;
+      z-index: 2;
+      width: 152px;
+      height: 152px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #192654, #070b1d 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .orb-initials {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, var(--cyan), #e0aaff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1;
+    }
+
+    .orb-sub {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      min-height: 26px;
+    }
+
+    /* Quick Auto-Task Chips */
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px 10px;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: 0 0 auto;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .chip:active { transform: scale(0.96); }
+
+    /* Chat & Auto-Task Execution Log */
+    .feed {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 4px 2px 10px;
+    }
+
+    .msg {
+      max-width: 88%;
+      padding: 10px 13px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(157, 78, 221, 0.28));
+      border: 1px solid rgba(0, 240, 255, 0.3);
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .msg.task {
+      align-self: stretch;
+      max-width: 100%;
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      font-size: 12px;
+    }
+
+    .task-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ok);
+      margin-bottom: 4px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Composer */
+    .composer {
+      display: flex;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .composer input {
+      flex: 1;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.38);
+      color: var(--text);
+      padding: 11px 15px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      cursor: pointer;
+      color: #061020;
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      font-weight: 800;
+    }
+
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Confirmation Modal for sensitive actions */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 360px;
+      background: #0d1430;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal h3 { margin: 0 0 8px; font-size: 16px; color: var(--warn); }
+    .modal p { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-actions button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-confirm { background: linear-gradient(135deg, var(--cyan), #00a8ff); color: #06131f; }
+    .btn-cancel { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="mini-dp"><div class="mini-dp-inner">SK</div></div>
+        <div class="brand-text">
+          <h1>Jano SK</h1>
+          <span>Voice AI &amp; Auto-Task Assistant</span>
+        </div>
+      </div>
+      <button class="lang-btn" id="langBtn" title="Toggle Language">UR / EN</button>
+    </header>
+
+    <section class="stage">
+      <div class="orb-wrap" id="orbBtn" role="button" aria-label="Start Voice Command">
+        <div class="orb-ring"></div>
+        <div class="orb-inner">
+          <div class="orb-initials">SK</div>
+          <div class="orb-sub" id="orbLabel">TAP TO SPEAK</div>
+        </div>
+      </div>
+      <div class="status-pill" id="statusPill">تیار ہوں — بولنے کے لیے دائرے پر ٹیپ کریں</div>
+    </section>
+
+    <div class="chips">
+      <button class="chip" data-cmd="وقت کیا ہوا ہے؟">🕒 وقت بتاؤ</button>
+      <button class="chip" data-cmd="5 منٹ کا ٹائمر لگاؤ">⏱️ ٹائمر (5 منٹ)</button>
+      <button class="chip" data-cmd="نوٹ لکھو: نیا آئیڈیا ٹیسٹ کرنا ہے">📝 نوٹ بناؤ</button>
+      <button class="chip" data-cmd="یوٹیوب کھولو">▶️ YouTube</button>
+      <button class="chip" data-cmd="واٹس ایپ کھولو">💬 WhatsApp</button>
+      <button class="chip" data-cmd="گوگل پر سرچ کرو Lahore weather">🔍 سرچ</button>
+    </div>
+
+    <div class="feed" id="feed">
+      <div class="msg bot">السلام علیکم! میں <strong>Jano SK</strong> ہوں۔ نیچے مائیک یا اوپر گول آئیکن پر ٹیپ کریں اور اردو یا انگلش میں کوئی بھی کمانڈ دیں۔</div>
+    </div>
+
+    <form class="composer" id="composer">
+      <input type="text" id="textInput" placeholder="کمانڈ لکھیں یا مائیک دبائیں..." autocomplete="off" />
+      <button type="submit" class="icon-btn" aria-label="Send">➤</button>
+    </form>
+  </div>
+
+  <!-- Confirmation Modal for Sensitive Actions -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <h3>⚠️ تصدیق درکار ہے</h3>
+      <p id="confirmText"></p>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="cancelActionBtn">منسوخ کریں</button>
+        <button class="btn-confirm" id="confirmActionBtn">جی ہاں، چلائیں</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- PWA Dynamic Manifest for Home Screen Shortcut ---
+    (function injectManifest() {
+      const manifest = {
+        name: "Jano SK Voice AI",
+        short_name: "Jano SK",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#050814",
+        theme_color: "#070b1a",
+        icons: [
+          {
+            src: "data:image/svg+xml," + encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">' +
+              '<defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">' +
+              '<stop offset="0%" stop-color="#00f0ff"/><stop offset="100%" stop-color="#9d4edd"/></linearGradient></defs>' +
+              '<circle cx="96" cy="96" r="92" fill="#070b1d" stroke="url(#g)" stroke-width="8"/>' +
+              '<text x="96" y="114" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="64" fill="#00f0ff">SK</text>' +
+              '</svg>'
+            ),
+            sizes: "192x192",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+    })();
+
+    // --- State & Elements ---
+    let lang = "ur-PK";
+    let pendingAction = null;
+    const orbBtn = document.getElementById("orbBtn");
+    const orbLabel = document.getElementById("orbLabel");
+    const statusPill = document.getElementById("statusPill");
+    const feed = document.getElementById("feed");
+    const langBtn = document.getElementById("langBtn");
+    const composer = document.getElementById("composer");
+    const textInput = document.getElementById("textInput");
+    const confirmModal = document.getElementById("confirmModal");
+    const confirmText = document.getElementById("confirmText");
+    const confirmActionBtn = document.getElementById("confirmActionBtn");
+    const cancelActionBtn = document.getElementById("cancelActionBtn");
+
+    function addMsg(html, type = "bot") {
+      const div = document.createElement("div");
+      div.className = "msg " + type;
+      div.innerHTML = html;
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang;
+      utter.rate = 1.0;
+      utter.onstart = () => {
+        orbBtn.classList.add("speaking");
+        orbLabel.textContent = "SPEAKING...";
+      };
+      utter.onend = () => {
+        orbBtn.classList.remove("speaking");
+        orbLabel.textContent = "TAP TO SPEAK";
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function askConfirmation(desc, fn) {
+      pendingAction = fn;
+      confirmText.textContent = desc;
+      confirmModal.classList.add("open");
+    }
+
+    confirmActionBtn.addEventListener("click", () => {
+      confirmModal.classList.remove("open");
+      if (pendingAction) { pendingAction(); pendingAction = null; }
+    });
+
+    cancelActionBtn.addEventListener("click", () => {
+      confirmModal.classList.remove("open");
+      pendingAction = null;
+      addMsg("کام منسوخ کر دیا گیا۔", "bot");
+    });
+
+    // --- Auto-Task Intent Router & Action Handlers ---
+    function routeCommand(raw) {
+      const text = raw.trim();
+      if (!text) return;
+      addMsg(text, "user");
+      const lower = text.toLowerCase();
+
+      // 1. Time / Date
+      if (lower.includes("وقت") || lower.includes("time") || lower.includes("date") || lower.includes("تاریخ")) {
+        const now = new Date().toLocaleString("en-PK", { timeStyle: "short", dateStyle: "medium" });
+        const reply = "ابھی وقت اور تاریخ ہے: " + now;
+        addMsg('<span class="task-badge">Auto-Task ✓ Time Handler</span><br/>' + reply, "task");
+        speak(reply);
+        return;
+      }
+
+      // 2. Timer
+      const timerMatch = text.match(/(d+)s*(منٹ|min|minute|minutes|سیکنڈ|sec|second)/i);
+      if (timerMatch || lower.includes("ٹائمر") || lower.includes("timer")) {
+        const val = timerMatch ? parseInt(timerMatch[1], 10) : 5;
+        const isSec = timerMatch && /سیکنڈ|sec/i.test(timerMatch[2]);
+        const ms = isSec ? val * 1000 : val * 60000;
+        const label = val + (isSec ? " سیکنڈ" : " منٹ");
+        addMsg('<span class="task-badge">Auto-Task ✓ Timer Started</span><br/>' + label + " کا ٹائمر شروع کر دیا گیا ہے۔", "task");
+        speak(label + " کا ٹائمر لگا دیا ہے");
+        setTimeout(() => {
+          const doneMsg = "ٹائمر مکمل ہو گیا! (" + label + ")";
+          addMsg('<span class="task-badge">⏰ Timer Done</span><br/>' + doneMsg, "task");
+          speak(doneMsg);
+        }, ms);
+        return;
+      }
+
+      // 3. Save Note (localStorage)
+      if (lower.startsWith("نوٹ") || lower.startsWith("note")) {
+        const noteBody = text.replace(/^(نوٹs*(لکھو|بناؤ|محفوظs*کرو)?[:：-]?|note[:：-]?)/i, "").trim() || text;
+        const notes = JSON.parse(localStorage.getItem("janu_sk_notes") || "[]");
+        notes.unshift({ text: noteBody, at: new Date().toLocaleString() });
+        localStorage.setItem("janu_sk_notes", JSON.stringify(notes));
+        addMsg('<span class="task-badge">Auto-Task ✓ Note Saved</span><br/>محفوظ کر لیا: ' + noteBody, "task");
+        speak("نوٹ محفوظ کر لیا ہے");
+        return;
+      }
+
+      // 4. Open YouTube
+      if (lower.includes("یوٹیوب") || lower.includes("youtube")) {
+        addMsg('<span class="task-badge">Auto-Task ✓ App Launch</span><br/>YouTube کھولا جا رہا ہے...', "task");
+        speak("یوٹیوب کھول رہا ہوں");
+        window.open("https://m.youtube.com", "_blank");
+        return;
+      }
+
+      // 5. WhatsApp (Sensitive -> Confirmation Layer)
+      if (lower.includes("واٹس ایپ") || lower.includes("whatsapp")) {
+        askConfirmation("کیا آپ واقعی WhatsApp کھولنا چاہتے ہیں؟", () => {
+          addMsg('<span class="task-badge">Auto-Task ✓ Confirmed</span><br/>WhatsApp کھولا جا رہا ہے...', "task");
+          window.open("https://api.whatsapp.com/send", "_blank");
+        });
+        return;
+      }
+
+      // 6. Web Search
+      if (lower.includes("سرچ") || lower.includes("search") || lower.includes("گوگل")) {
+        const q = text.replace(/(گوگل پر سرچ کرو|سرچ کرو|سرچ|search|google)/gi, "").trim() || text;
+        addMsg('<span class="task-badge">Auto-Task ✓ Web Search</span><br/>سرچ کیا جا رہا ہے: ' + q, "task");
+        speak("گوگل پر سرچ کر رہا ہوں");
+        window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank");
+        return;
+      }
+
+      // Default conversational response
+      const fallback = "سمجھ گیا! آپ نے کہا: " + text + "۔ میں ٹائمر، نوٹس، وقت، یوٹیوب، سرچ اور واٹس ایپ جیسے کام فوراً کر سکتا ہوں۔";
+      addMsg(fallback, "bot");
+      speak(fallback);
+    }
+
+    // --- Speech Recognition ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.onstart = () => {
+        orbBtn.classList.add("listening");
+        orbLabel.textContent = "LISTENING...";
+        statusPill.textContent = "سن رہا ہوں... (" + lang + ")";
+      };
+      recognition.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        statusPill.textContent = "کمانڈ ملی: " + transcript;
+        routeCommand(transcript);
+      };
+      recognition.onerror = (e) => {
+        statusPill.textContent = "آواز نہیں ملی (" + e.error + ") — دوبارہ ٹیپ کریں";
+      };
+      recognition.onend = () => {
+        orbBtn.classList.remove("listening");
+        orbLabel.textContent = "TAP TO SPEAK";
+      };
+    }
+
+    orbBtn.addEventListener("click", () => {
+      if (!recognition) {
+        statusPill.textContent = "اس براؤزر میں وائس ان پٹ دستیاب نہیں — نیچے ٹائپ کریں";
+        return;
+      }
+      recognition.lang = lang;
+      try { recognition.start(); } catch (_) {}
+    });
+
+    langBtn.addEventListener("click", () => {
+      lang = lang === "ur-PK" ? "en-US" : "ur-PK";
+      langBtn.textContent = lang === "ur-PK" ? "UR / EN" : "EN / UR";
+      statusPill.textContent = "زبان تبدیل ہو گئی: " + lang;
+    });
+
+    composer.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = textInput.value;
+      textInput.value = "";
+      routeCommand(val);
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => routeCommand(chip.dataset.cmd));
+    });
+  </script>
+</body>
+</html>
